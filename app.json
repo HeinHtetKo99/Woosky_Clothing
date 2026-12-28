@@ -6,12 +6,13 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "starterkitexpo",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
-      }
+      },
+      "package": "com.heinhtetko.starterkitexpo"
     },
     "web": {
       "bundler": "metro",
@@ -19,15 +20,38 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      "expo-image",
       "expo-router",
       "expo-web-browser",
       "expo-font",
       "@react-native-community/datetimepicker",
-      "expo-splash-screen",
-      "expo-status-bar"
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff"
+        }
+      ],
+      "expo-status-bar",
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "366d3813-40bd-4594-8080-7299c2068152"
+      }
+    },
+    "owner": "heinhtetko",
+    "ios": {
+      "bundleIdentifier": "com.heinhtetko.starterkitexpo",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     }
   }
 }
