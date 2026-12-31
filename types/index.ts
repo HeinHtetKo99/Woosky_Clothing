@@ -30,7 +30,7 @@ interface SizeType {
 
 export interface ProductType {
   id: number;
-  categories_id: number;
+  categoryId: number;
   brand: string;
   title: string;
   star: number;
@@ -40,9 +40,9 @@ export interface ProductType {
   image: any;
   users: UserType[];
   description: string;
-  // images: ImageType[];
-  // colors: ColorType[];
-  // sizes: SizeType[];
+  images: ImageType[];
+  colors: ColorType[];
+  sizes: SizeType[];
 }
 
 export interface CartItem {

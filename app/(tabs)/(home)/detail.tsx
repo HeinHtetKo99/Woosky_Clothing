@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { VStack } from "@/components/ui/vstack";
 import ViewPager from "@/components/shop/ViewPager";
@@ -7,7 +8,7 @@ import { Pressable } from "@/components/ui/pressable";
 import Cart from "@/components/shop/Cart";
 import { Text } from "@/components/ui/text";
 // import { products } from "@/data";
-import { ScrollView } from "react-native";
+import { Alert, ScrollView } from "react-native";
 import { HStack } from "@/components/ui/hstack";
 import {
   Icon,
@@ -44,13 +45,23 @@ import { Fab, FabLabel, FabIcon } from "@/components/ui/fab";
 import { products } from "@/data";
 import useCartStore from "@/store/cartStore";
 import { CartItem } from "@/types";
-import { CartType } from "@/types";
+import { CartType, ProductType } from "@/types";
+import { fetchProduct, fetchToggleFavourite } from "@/api/fetch";
 
 const Detail = () => {
   const { id } = useLocalSearchParams();
   const router = useRouter();
 
-  const product = products.find((p) => p.id === Number(id));
+  const {
+    data: product,
+    isPending,
+    error,
+    refetch,
+  } = useQuery<ProductType>({
+    queryKey: ["product", id],
+    queryFn: () => fetchProduct(Number(id)),
+    staleTime: 5 * 60 * 1000, // Cache for 5 minutesf
+  });
 
   const [more, setMore] = useState(false);
   const [colors, setColors] = useState<string[]>([]);
@@ -81,6 +92,61 @@ const Detail = () => {
     setSizes([]);
     setQuantity(1);
     setResetKey((k) => k + 1);
+  };
+
+  const queryClient = useQueryClient();
+
+  const { mutate } = useMutation({
+    mutationFn: fetchToggleFavourite,
+    onMutate: async ({ productId, favourite }) => {
+      await queryClient.cancelQueries({ queryKey: ["product", id] });
+      const previousProduct = queryClient.getQueryData(["product", id]);
+
+      queryClient.setQueryData(["product", id], (oldData: any) => {
+        if (!oldData) return oldData;
+        return {
+          ...oldData,
+          users: favourite ? [{ id: 1 }] : [],
+        };
+      });
+
+      return { previousProduct };
+    },
+    onError: (error, variables, context) => {
+      queryClient.setQueryData(["product", id], context?.previousProduct);
+      Alert.alert(
+        "Could not update favourite",
+        error instanceof Error ? error.message : "Please try again.",
+      );
+    },
+    onSuccess(data, variables, context) {
+      const queryKey = ["products", product?.categoryId];
+      queryClient.setQueryData(queryKey, (oldData: any) => {
+        if (!oldData) return oldData;
+        return {
+          ...oldData,
+          pages: oldData.pages.map((page: any) => ({
+            ...page,
+            products: page.products.map((item: any) => {
+              if (item.id === +id) {
+                return {
+                  ...item,
+                  users: variables.favourite ? [{ id: 1 }] : [],
+                };
+              }
+              return item;
+            }),
+          })),
+        };
+      });
+    },
+  });
+
+  const handleFavourite = () => {
+    mutate({
+      productId: Number(id),
+      favourite: product?.users?.length === 0,
+    });
   };
 
   const toast = useToast();
@@ -124,7 +190,7 @@ const Detail = () => {
       );
       return;
     }
-    const cartProducts : CartType = {
+    const cartProducts: CartType = {
       id: product.id,
       title: product.title,
       price: product.price,
@@ -135,6 +201,27 @@ const Detail = () => {
     setCart([]);
     router.back();
   };
+
+  if (isPending) {
+    return (
+      <VStack className="flex-1 items-center justify-center bg-white">
+        <Text className="text-lg font-semibold text-gray-500">Loading...</Text>
+      </VStack>
+    );
+  }
+
+  if (error) {
+    return (
+      <Box className="flex-1 items-center justify-center">
+        <Text className="mb-4 text-lg font-bold text-red-500">
+          Error: {error.message}
+        </Text>
+        <Button className="mx-auto rounded-lg" onPress={refetch}>
+          <ButtonText>Retry</ButtonText>
+        </Button>
+      </Box>
+    );
+  }
 
   return (
     <VStack className="flex-1 bg-white">
@@ -163,10 +250,10 @@ const Detail = () => {
                 ({product?.quantity})
               </Text>
             </HStack>
-            <Pressable>
+            <Pressable onPress={handleFavourite}>
               <Icon
                 as={FavouriteIcon}
-                className={`mr-2 h-5 w-5 ${product!.users?.length > 0 && "fill-red-400"} text-red-400`}
+                className={`mr-2 h-5 w-5 ${product?.users?.length > 0 && "fill-red-400"} text-red-400`}
               />
             </Pressable>
           </HStack>
@@ -200,14 +287,14 @@ const Detail = () => {
             <HStack space="xl">
               {product?.colors.map((item) => (
                 <Checkbox
-                  value={item.name}
-                  key={item.id}
-                  isDisabled={!item.stock}
+                  key={item.color.id}
+                  value={item.color.name}
+                  // isDisabled={!item.stock}
                 >
                   <CheckboxIndicator>
                     <CheckboxIcon as={CheckIcon} />
                   </CheckboxIndicator>
-                  <CheckboxLabel>{item.name}</CheckboxLabel>
+                  <CheckboxLabel>{item.color.name}</CheckboxLabel>
                 </Checkbox>
               ))}
             </HStack>
@@ -223,14 +310,14 @@ const Detail = () => {
             <HStack space="xl">
               {product?.sizes.map((item) => (
                 <Checkbox
-                  value={item.name}
-                  key={item.id}
-                  isDisabled={!item.stock}
+                  value={item.size.name}
+                  key={item.size.id}
+                  // isDisabled={!item.stock}
                 >
                   <CheckboxIndicator>
                     <CheckboxIcon as={CheckIcon} />
                   </CheckboxIndicator>
-                  <CheckboxLabel>{item.name}</CheckboxLabel>
+                  <CheckboxLabel>{item.size.name}</CheckboxLabel>
                 </Checkbox>
               ))}
             </HStack>

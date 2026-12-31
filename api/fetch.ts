@@ -48,6 +48,12 @@ export const fetchToggleFavourite = async ({
     productId,
     favourite,
   });
-  await new Promise((resolve) => setTimeout(resolve, 2000)); // Simulate a delay of 1 second
+  // await new Promise((resolve) => setTimeout(resolve, 2000)); // Simulate a delay of 1 second
+  return response.data;
+};
+
+export const fetchProduct = async (productId: number) => {
+  console.log("fetchProduct ----- productId:", productId);
+  const response = await api.get(`users/products/${productId}`);
   return response.data;
 };

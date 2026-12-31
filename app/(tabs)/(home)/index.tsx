@@ -89,15 +89,21 @@ export default function Home() {
 
   const flatProducts = data?.pages.flatMap((page) => page.products) ?? [];
   const scrollRef = useRef<FlashListRef<ProductType>>(null);
+  const productsQueryKey = ["products", select] as const;
 
   const { mutate: toggleFavourite } = useMutation({
     mutationFn: fetchToggleFavourite,
     onMutate: async ({ productId, favourite }) => {
-      await queryClient.cancelQueries({ queryKey: ["products", select] });
+      const productQueryKey = ["product", String(productId)] as const;
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: productsQueryKey }),
+        queryClient.cancelQueries({ queryKey: productQueryKey }),
+      ]);
 
-      const previousProducts = queryClient.getQueryData(["products", select]);
+      const previousProducts = queryClient.getQueryData(productsQueryKey);
+      const previousProduct = queryClient.getQueryData(productQueryKey);
 
-      queryClient.setQueryData(["products", select], (oldData: any) => {
+      queryClient.setQueryData(productsQueryKey, (oldData: any) => {
         if (!oldData) return oldData;
         return {
           ...oldData,
@@ -112,22 +118,70 @@ export default function Home() {
           })),
         };
       });
+      queryClient.setQueryData(productQueryKey, (oldData: any) =>
+        oldData?.id === productId
+          ? { ...oldData, users: favourite ? [{ id: 1 }] : [] }
+          : oldData,
+      );
 
-      return { previousProducts };
+      return {
+        previousProducts,
+        previousProduct,
+        productsQueryKey,
+        productQueryKey,
+      };
     },
     onError: (error, variables, onMutateResult) => {
       queryClient.setQueryData(
-        ["products", select],
+        onMutateResult?.productsQueryKey ?? productsQueryKey,
         onMutateResult?.previousProducts,
       );
+      if (onMutateResult?.productQueryKey) {
+        queryClient.setQueryData(
+          onMutateResult.productQueryKey,
+          onMutateResult.previousProduct,
+        );
+      }
       Alert.alert(
         "Could not update favourite",
         error instanceof Error ? error.message : "Please try again.",
       );
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["products", select] });
+    onSuccess: (data, variables, context) => {
+      queryClient.setQueryData(
+        context?.productsQueryKey ?? productsQueryKey,
+        (oldData: any) => {
+          if (!oldData) return oldData;
+          return {
+            ...oldData,
+            pages: oldData.pages.map((page: any) => ({
+              ...page,
+              products: page.products.map((product: any) =>
+                product.id === variables.productId
+                  ? {
+                      ...product,
+                      users: variables.favourite ? [{ id: 1 }] : [],
+                    }
+                  : product,
+              ),
+            })),
+          };
+        },
+      );
+      queryClient.setQueryData(
+        context?.productQueryKey ?? ["product", String(variables.productId)],
+        (oldData: any) =>
+          oldData?.id === variables.productId
+            ? {
+                ...oldData,
+                users: variables.favourite ? [{ id: 1 }] : [],
+              }
+            : oldData,
+      );
     },
+    // onSettled: () => {
+    //   queryClient.invalidateQueries({ queryKey: ["products", select] });
+    // },
   });
 
   if (categoriesError) {
